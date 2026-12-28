@@ -205,10 +205,12 @@ function inspect(bin: string, bundle: string, e: Entry) {
   const data = json(join(bundle, file));
   e.failures = m.failures_count;
   e.mode = (fit ? data : data.provenance).execution.numerical_mode;
+  if (!e.mode) throw new Diagnostic("missing numerical mode");
   if (fit) {
     e.converged = data.converged;
     e.objective = data.objective_decomposition?.objective_name;
-    if (!e.objective) throw new Diagnostic("missing objective");
+    if (!e.objective || !Number.isFinite(data.objective))
+      throw new Diagnostic("missing objective");
   } else {
     e.replicates = data.provenance.replicates;
     const seen = new Set<number>(
@@ -311,10 +313,7 @@ export function run(o: Options, root = process.cwd()) {
         (o.mode === "reproduction" && prior.digest !== record.digest))
     )
       throw new Diagnostic("baseline missing or incompatible");
-    const staged = new Map(
-      spec.runs.map((r) => [r.id, prepare(root, join(out, r.id), r)]),
-    );
-    const plans = selected.map((r) => staged.get(r.id)!);
+    const plans = selected.map((r) => prepare(root, join(out, r.id), r));
     for (const p of plans) {
       const { r } = p;
       const e: Entry = {
@@ -336,6 +335,7 @@ export function run(o: Options, root = process.cwd()) {
           reference = ref;
           const folder = safe(base, r.id + "/bundle");
           if (
+            prior.entries.filter((x: Entry) => x.id === r.id).length !== 1 ||
             !ref?.accepted ||
             !isDeepStrictEqual(ref.inputs, p.inputs) ||
             !isDeepStrictEqual(ref.request, p.request) ||
@@ -363,7 +363,10 @@ export function run(o: Options, root = process.cwd()) {
             actual,
             e.mode === "strict" && reference.threads !== e.threads,
           );
-          if (e.differences.length) e.accepted = false;
+          if (e.differences.length) {
+            e.accepted = false;
+            e.reason = "declared outputs differ";
+          }
         }
       } catch (error) {
         e.reason =

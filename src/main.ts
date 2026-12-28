@@ -33,9 +33,7 @@ async function main() {
     mode,
     baseline: input("baseline"),
     declaration: input("declaration") || undefined,
-    ids: input("ids")
-      ?.split(",")
-      .map((x) => x.trim()),
+    ids: (input("ids") || undefined)?.split(",").map((x) => x.trim()),
   });
   output("report", report);
   output("mode", record.mode);
@@ -53,6 +51,7 @@ async function main() {
         "## MANTRA " + record.mode,
         "",
         record.ok ? "Passed" : "Failed",
+        record.error,
         "",
         ...summaries.map(
           (x) =>

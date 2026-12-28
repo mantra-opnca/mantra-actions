@@ -222,3 +222,41 @@ test(
     assert.deepEqual(records(a), records(single));
   },
 );
+test("packaged setup fails closed before publisher onboarding", () => {
+  const file = join(temp(), "path");
+  const result = spawnSync(process.execPath, [resolve("setup/index.cjs")], {
+    encoding: "utf8",
+    env: { INPUT_VERSION: "0.1.0", GITHUB_PATH: file },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /trust keys/);
+  assert.equal(fs.existsSync(file), false);
+});
+test("action files expose failures without publishing scientific values", () => {
+  const root = workspace();
+  const out = join(root, "outputs"),
+    summary = join(root, "summary");
+  const result = spawnSync(process.execPath, [resolve("run/index.cjs")], {
+    cwd: root,
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      MANTRA_BIN: fake,
+      GITHUB_OUTPUT: out,
+      GITHUB_STEP_SUMMARY: summary,
+      INPUT_IDS: "",
+      TEST_OUTCOME: "nonconverged",
+    },
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  const contents = fs.readFileSync(out, "utf8");
+  const report = json(contents.match(/^report=(.*)$/m)[1]);
+  assert.equal(report.entries.length, 2);
+  assert.equal(report.entries[0].converged, false);
+  assert.match(fs.readFileSync(summary, "utf8"), /rejected/);
+  assert.doesNotMatch(
+    contents + fs.readFileSync(summary, "utf8"),
+    /objective|trial.events|replicate/,
+  );
+});
