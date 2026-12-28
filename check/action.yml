@@ -1,0 +1,25 @@
+name: MANTRA check
+description: Verify stored integrity or independently reproduce results
+inputs:
+  declaration:
+    description: Workspace-relative declaration path
+    required: false
+  ids:
+    description: Comma-separated run IDs
+    required: false
+  mode:
+    description: integrity or reproduction
+    required: true
+  baseline:
+    description: Workspace-relative baseline directory
+    required: true
+outputs:
+  report:
+    description: Private JSON report path
+  mode:
+    description: Operation performed
+  runs:
+    description: JSON run summaries
+runs:
+  using: node24
+  main: index.cjs

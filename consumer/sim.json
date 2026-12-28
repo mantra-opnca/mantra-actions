@@ -1,0 +1,10 @@
+{
+  "schema_version": "mantra.step-analysis/v1alpha1",
+  "command": "simulate",
+  "arguments": [
+    "--seed",
+    "44",
+    "--replicates",
+    "2"
+  ]
+}
