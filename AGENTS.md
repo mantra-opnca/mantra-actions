@@ -1,0 +1,1 @@
+Follow docs/ROADMAP.md. Link each PR to its issues and include verification evidence. Use Blacksmith for all repository jobs. Run npm ci, npm run check, npm test and npm run build. Keep test signing keys out of production. Use synthetic data only. Never log raw scientific inputs. Keep execution, scientific acceptance, integrity and reproduction distinct.
