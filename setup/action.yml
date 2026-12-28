@@ -1,0 +1,19 @@
+name: MANTRA setup
+description: Verify and install a pinned MANTRA binary
+inputs:
+  version:
+    description: Exact CLI version
+    required: true
+  digest:
+    description: Additional SHA-256 pin
+    required: false
+outputs:
+  version:
+    description: Installed version
+  digest:
+    description: Verified SHA-256
+  path:
+    description: Absolute executable path
+runs:
+  using: node24
+  main: index.cjs

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "id": "fit",
+      "source": {
+        "model": "consumer/base.model.json",
+        "events": "consumer/trial.events.json",
+        "analysis": "consumer/fit.json"
+      },
+      "outputs": [
+        { "field": "converged" },
+        { "field": "objective" },
+        { "field": "model" }
+      ]
+    },
+    {
+      "id": "simulation",
+      "source": {
+        "model": "consumer/base.model.json",
+        "events": "consumer/trial.events.json",
+        "analysis": "consumer/sim.json"
+      },
+      "outputs": [{ "field": "records" }]
+    }
+  ]
+}

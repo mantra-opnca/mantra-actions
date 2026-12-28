@@ -1,0 +1,36 @@
+{
+  "name": "mantra-actions",
+  "version": "0.1.0",
+  "description": "Verified MANTRA setup, declared runs and reproducibility checks",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/workflow.mjs",
+    "build": "node build.mjs",
+    "check": "tsc && prettier --check src tests build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mantra-opnca/mantra-actions.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mantra-opnca/mantra-actions/issues"
+  },
+  "homepage": "https://github.com/mantra-opnca/mantra-actions#readme",
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  },
+  "private": true
+}
