@@ -1,0 +1,25 @@
+# Preview template. Update the action pin after publisher onboarding.
+name: MANTRA reproduction
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  analysis:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted-base
+          persist-credentials: false
+      - uses: mantra-opnca/mantra-actions/setup@98f27ff4e6c89601b32c6c5b942e78bba3655435
+        with:
+          version: '0.1.0'
+      - uses: mantra-opnca/mantra-actions/check@98f27ff4e6c89601b32c6c5b942e78bba3655435
+        with:
+          mode: reproduction
+          baseline: trusted-base/baseline
