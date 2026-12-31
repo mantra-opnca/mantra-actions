@@ -1,14 +1,14 @@
-# Preview template. Update the action pin after publisher onboarding.
+# Template. Replace the action pin with a reviewed commit that contains the publisher key.
 name: MANTRA setup
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
   analysis:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: mantra-opnca/mantra-actions/setup@98f27ff4e6c89601b32c6c5b942e78bba3655435
+      - uses: mantra-opnca/mantra-actions/setup@REPLACE_WITH_REVIEWED_COMMIT_SHA
         with:
           version: '0.1.0'
       - run: mantra --version

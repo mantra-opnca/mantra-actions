@@ -1,10 +1,10 @@
 # MANTRA Actions before v1
 
-Track the 21 linked issues on the [private board](https://github.com/orgs/mantra-opnca/projects/2) using Delivery for detailed status. Each entry below gives its ID, type, area, prerequisites and acceptance test. Use one milestone, one type label and one area label per issue. GitHub records the blocking dependencies.
+This is the plan that the 21 linked issues were opened from. M0 to M5 were completed before the repository became public, and M6 covers the published release. Issue text records the requirements as first written, including runner and visibility choices that have since changed. Each entry below gives its ID, type, area, prerequisites and acceptance test. Use one milestone, one type label and one area label per issue. GitHub records the blocking dependencies.
 
-Use a private organization board with Blocked, Ready, In progress, In review and Done. Each issue records the user goal, exclusions, failure behavior and evidence. Link pull requests to their issues. Keep [MANTRA #492](https://github.com/jprybylski/mantra/issues/492) open for the public acceptance work.
+Each issue records the user goal, exclusions, failure behavior and evidence. Link pull requests to their issues.
 
-## M0 · Private repository and workflow
+## M0 · Repository and workflow
 
 **[#1](https://github.com/mantra-opnca/mantra-actions/issues/1) M0.1 · Create the repository** (infra, repo). Initialize the private repository with engineering guidelines, contribution rules and issue and PR templates. Verify privacy and a clean checkout.
 
@@ -18,7 +18,7 @@ Use a private organization board with Blocked, Ready, In progress, In review and
 
 **[#5](https://github.com/mantra-opnca/mantra-actions/issues/5) M1.2 · Validate before execution** (feature, runner). Requires M1.1. Resolve selected IDs and their dependencies once in stable order. Reject unknown or duplicate IDs, cycles, missing files, empty selections, paths escaping the workspace and shell instructions before launching any run.
 
-**[#6](https://github.com/mantra-opnca/mantra-actions/issues/6) M1.3 · Execute a local analysis** (feature, runner). Requires M1.2. Use the [project workflow](https://github.com/jprybylski/mantra/blob/HEAD/docs/project-guide.md) and a validated command and argument list. Run the same synthetic fit from both input forms with the installed CLI. Compare declared outputs and verify the original project is unchanged.
+**[#6](https://github.com/mantra-opnca/mantra-actions/issues/6) M1.3 · Execute a local analysis** (feature, runner). Requires M1.2. Use the [project workflow](https://github.com/mantra-opnca/mantra/blob/HEAD/docs/project-guide.md) and a validated command and argument list. Run the same synthetic fit from both input forms with the installed CLI. Compare declared outputs and verify the original project is unchanged.
 
 ## M2 · Verified setup
 

@@ -1,25 +1,25 @@
-# Preview template. Update the action pin after publisher onboarding.
+# Template. Replace the action pin with a reviewed commit that contains the publisher key.
 name: MANTRA reproduction
 on: pull_request
 permissions:
   contents: read
 jobs:
   analysis:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: trusted-base
           persist-credentials: false
-      - uses: mantra-opnca/mantra-actions/setup@98f27ff4e6c89601b32c6c5b942e78bba3655435
+      - uses: mantra-opnca/mantra-actions/setup@REPLACE_WITH_REVIEWED_COMMIT_SHA
         with:
           version: '0.1.0'
-      - uses: mantra-opnca/mantra-actions/check@98f27ff4e6c89601b32c6c5b942e78bba3655435
+      - uses: mantra-opnca/mantra-actions/check@REPLACE_WITH_REVIEWED_COMMIT_SHA
         with:
           mode: reproduction
           baseline: trusted-base/baseline

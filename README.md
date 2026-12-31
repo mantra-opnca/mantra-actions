@@ -1,20 +1,20 @@
 # MANTRA Actions
 
-Run a declared MANTRA analysis locally or on GitHub Actions, then verify stored evidence or reproduce scientific outputs in a fresh directory.
+**MANTRA is still under development. Installation is not recommended.**
 
-**Private pre-v1 preview.** `run` and `check` work with an installed CLI. `setup` refuses installation until the publisher supplies a signed release and we review its public key. No released binary or platform is certified yet.
-
-[Roadmap](docs/ROADMAP.md) · [Private board](https://github.com/orgs/mantra-opnca/projects/2) · [Release contract](docs/releases.md) · [Consumer workflows](examples)
+These GitHub Actions are for a pharmacometrician or analyst who keeps a population PK analysis in a repository and wants to know whether a later run still gives the reviewed result. [MANTRA](https://mantra.tools/) does the fitting and simulation. The actions run the analyses named in a declaration file, then compare a new run with a stored baseline. The methods are described in the [MANTRA book](https://book.mantra.tools/).
 
 | Action | Inputs | Outputs |
 | --- | --- | --- |
-| setup | Exact `version`, optional additional SHA-256 `digest` | `version`, executable `path`, verified `digest`, PATH for later steps |
-| run | Optional `declaration` and comma-separated `ids` | `report` path, `mode`, JSON `runs` with status and relative bundle paths |
-| check | Same selection plus required `baseline` directory and `mode` of `integrity` or `reproduction` | Same outputs, with the requested mode |
+| `setup` | Exact `version`, optional additional SHA-256 `digest` | `version`, executable `path`, verified `digest`. The executable is added to PATH for later steps. |
+| `run` | Optional `declaration` and comma-separated `ids` | `report` path, `mode`, JSON `runs` with status and relative bundle paths |
+| `check` | The same selection, a `baseline` directory and a `mode` of `integrity` or `reproduction` | The same outputs, with the requested mode |
 
-## Try the synthetic consumer
+`setup` installs nothing at present. The list of trusted publisher keys in [`src/setup.ts`](src/setup.ts) is empty, so the action stops with an error before any download. `run` and `check` work with a `mantra` executable that is already on the runner.
 
-Use Node 24 and a trusted absolute MANTRA path or an installation on PATH. The bundled runner needs no npm install. In a fresh clone, run the following commands.
+## A worked example
+
+The [`consumer`](consumer) directory holds a synthetic oral-dose study. It has 24 simulated subjects, one 100 mg dose each and 288 concentrations. The declaration asks for a one-compartment fit and a two-replicate simulation with seed 44. You need Node 24 and a MANTRA 0.1.0 executable. The bundled runner needs no `npm install`.
 
 ```sh
 cd consumer
@@ -22,11 +22,20 @@ export MANTRA_BIN=/absolute/path/to/mantra
 node ../dist/local.cjs run
 ```
 
-The command prints a private report path. Review the report before accepting any baseline. For this synthetic example only, replace the path below with the printed one. Copy only the report and materialized bundles to a new location. Keep the entire run directory private.
+The command prints the location of a report in a temporary directory, followed by one summary per run.
+
+```text
+report=/path/to/mantra-results-XXXXXX/report.json
+mode=run
+runs=[{"id":"fit","state":"completed","accepted":true,"bundle":"fit/bundle"},{"id":"simulation","state":"completed","accepted":true,"bundle":"simulation/bundle"}]
+```
+
+In a run on macOS arm64 the fit converged, and `fit/bundle/estimates.json` reported an `objective` of 48.0037 under `LaplaceContinuous`. A value from another platform or build may differ.
+
+After reviewing the results, copy the report and the two bundles to a baseline directory. Replace the first line with the path that was printed.
 
 ```sh
-set -eu
-report=/absolute/path/to/report.json
+report=/path/to/mantra-results-XXXXXX/report.json
 mkdir baseline
 cp "$report" baseline/
 for id in fit simulation; do
@@ -37,11 +46,18 @@ INPUT_BASELINE=baseline INPUT_MODE=integrity node ../dist/local.cjs check
 INPUT_BASELINE=baseline INPUT_MODE=reproduction INPUT_IDS=fit node ../dist/local.cjs check
 ```
 
-Baseline creation is a separate trust decision. Protect the report and bundle bytes together by pinning their reviewed source revision. Checks never update them. For real work, use protected storage and a clean, read-only baseline checkout. Bundles may include raw data. No action uploads them.
+Both checks pass. The integrity check reports each run as `verified` without repeating it, and the reproduction check repeats the fit. To see a failure, add one byte to the stored estimates and check again.
+
+```sh
+printf ' ' >> baseline/fit/bundle/estimates.json
+INPUT_BASELINE=baseline INPUT_MODE=integrity node ../dist/local.cjs check
+```
+
+The command exits with status 1. In the new report the `fit` entry has the reason `baseline mismatch`, while `simulation` is still `verified`. Delete `baseline` and repeat the copy to recover.
 
 ## Declare the work
 
-Start with [the full example](consumer/.mantra/actions.json). By default the runner reads `.mantra/actions.json`. Pass a different workspace-relative path via `declaration` or `INPUT_DECLARATION`. All referenced files use the workspace root, including when the declaration is elsewhere.
+The runner reads `.mantra/actions.json` unless `declaration` (or `INPUT_DECLARATION`) names another file within the workspace. All paths in the file are relative to the workspace root. [The full example](consumer/.mantra/actions.json) has both runs described above.
 
 ```json
 {
@@ -62,17 +78,57 @@ Start with [the full example](consumer/.mantra/actions.json). By default the run
 }
 ```
 
-- A project source points to a local project and a step with the standard relative resolver. The runner snapshots the project, including its files, so use a stable input tree and keep results outside it. A standalone source uses an explicit model, already bound MANTRA events, a step analysis and an optional separate `runtime` policy file. Bind raw data upstream. The runner creates a temporary project for standalone work.
-- Version 1 accepts [fit](consumer/fit.json) with optional positive `--max-iterations` and [simulate](consumer/sim.json) with required `--seed` and optional positive `--replicates`. Both accept positive `--threads`. Arguments are decimal safe integers. Other commands, file arguments and shell instructions are refused. See [the executable schema](src/schema.ts).
-- Use lowercase run IDs starting with a letter. Omit IDs to select all. Dependencies run once before their dependents and gate execution. They never transfer estimates implicitly. Preflight rejects cycles and unknown IDs, and stages selected inputs before execution. Failed runs block dependents while independent runs continue.
-- Outputs are dot-separated fields within `estimates.json` or `simulation.json`. Choose scientific fields, excluding volatile metadata. Equality is exact by default. For a permitted numeric difference use a rule such as `{"field":"objective","tolerance":{"absolute":1e-9,"relative":0,"reason":"Validated absolute error bound for this fixture"}}`. Choose bounds from your own validation. The limit is absolute plus relative times the magnitude of the baseline value. Strict simulation comparisons across different recorded thread counts stay exact.
-- A successful process can produce a partial attempt. Acceptance requires a completed attempt, a successful verified bundle, zero recorded failures and a converged fit or all declared simulation replicates. This is an execution and evidence gate. Assess scientific suitability separately.
+A `source` is either a step of a local MANTRA project or a set of standalone files. The standalone form takes a model, bound MANTRA events, a step analysis and an optional `runtime` policy. The runner copies a project before running it, so keep results outside the project directory.
+
+An analysis is either [`fit`](consumer/fit.json), with an optional `--max-iterations`, or [`simulate`](consumer/sim.json), with a required `--seed` and optional `--replicates`. Both accept `--threads`. Values are positive integers, although a seed may be zero. Every other command and argument is refused. The [schema](src/schema.ts) is the definition.
+
+`needs` orders the runs and blocks a dependent after a failure. No estimate passes from one run to the next. `ids` selects runs, and the runs they depend on are included.
+
+`outputs` names dot-separated fields of `estimates.json` or `simulation.json`. Values must match exactly unless a tolerance and a reason are given.
+
+```json
+{"field": "objective", "tolerance": {"absolute": 1e-9, "relative": 0, "reason": "Validated error bound for this study"}}
+```
+
+The limit is `absolute` plus `relative` times the magnitude of the baseline value. The bound should come from your own validation. In `strict` numerical mode, simulations recorded with different thread counts are still compared exactly.
+
+A run is accepted when the attempt completed, the bundle verified, no failure was recorded and the fit converged or every declared replicate is present. Acceptance says nothing about whether the model suits the data.
 
 ## Interpret a check
 
-Both modes require the declaration and selected inputs to match the baseline, verify bundle bytes and call `mantra verify-bundle`. Integrity stops there. Reproduction also requires the same executable digest, runs again from the pinned inputs and compares declared outputs. An intact baseline can pass integrity and fail reproduction.
+Both modes require the declaration and the selected inputs to match the baseline, and both call `mantra verify-bundle`. `integrity` stops there. `reproduction` also requires an executable with the same digest, runs the analysis again and compares the declared outputs. An unaltered baseline can therefore pass `integrity` and fail `reproduction`.
 
-The report preserves revision, CLI version and digest, input hashes, analysis arguments, runtime settings, numerical mode, attempt ID, outcome and evidence paths. Mismatches include run ID, expected and actual values and the rule. Read those locally. Job summaries omit scientific data. A nonzero exit fails the step. Use `if: always()` for local follow-up steps without printing the report. Remove temporary results in accordance with your data policy.
+The report records the revision, CLI version and digest, input hashes, arguments, runtime policy, numerical mode, attempt ID and outcome. A mismatch lists the run, the expected and actual values and the rule. Job summaries contain run IDs and statuses without scientific values.
+
+## Use in a workflow
+
+The files in [`examples`](examples) show a setup job, a selected run and a pull request check. Replace `REPLACE_WITH_REVIEWED_COMMIT_SHA` with a full commit SHA that you have reviewed. The actions have no tagged release.
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+  with:
+    persist-credentials: false
+- uses: mantra-opnca/mantra-actions/setup@REPLACE_WITH_REVIEWED_COMMIT_SHA
+  with:
+    version: '0.1.0'
+- uses: mantra-opnca/mantra-actions/run@REPLACE_WITH_REVIEWED_COMMIT_SHA
+```
+
+## Data and trust
+
+Bundles include the event data. Reports include declared output values when they differ. No action uploads either one, and a public repository should hold synthetic data only. Store a baseline where a pull request cannot change it, and add `baseline/** -text` to `.gitattributes` so that a Windows checkout does not rewrite line endings and break the digests.
+
+The `mantra` process inherits the environment of the job. Give the job a read-only token and no secrets, and never use `pull_request_target`. The [release and trust contract](docs/releases.md) describes how a downloaded executable is checked.
+
+## Experimental features and limits
+
+The actions are at version 0.1.0 and have not reached 1.0. The declaration schema, report fields and release contract may change.
+
+- No download from a published MANTRA release has been tested.
+- The repository's tests run on Linux x64 with a stand-in for the CLI. The example above was also run on macOS arm64 with a locally built CLI. No other target has been verified.
+- Only `fit` and seeded `simulate` can be declared.
+- Reproduction needs the identical executable, so a baseline from one platform cannot be reproduced on another.
+- `setup` keeps no cache and downloads the executable in every job.
 
 ## Work on the actions
 
@@ -84,4 +140,6 @@ npm test
 REAL_MANTRA=/absolute/path/to/mantra npm test
 ```
 
-Commit rebuilt entry points alongside sources. Blacksmith checks the bundle diff and exercises a synthetic CLI. The optional real CLI test runs both input forms, a matching rerun and a strict simulation thread comparison. The synthetic consumer comes from MANTRA's validation/project_example inputs. See [contribution rules](AGENTS.md).
+Commit rebuilt entry points with the sources. The last command adds a test against a real CLI. [CI and releases](docs/ci.md) lists what runs when.
+
+Licensed under [Apache-2.0](LICENSE). Bundled dependencies are listed in [the third-party notices](THIRD_PARTY_NOTICES.md). The synthetic consumer is derived from the project example in MANTRA's validation suite.
