@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 
 // Add reviewed production public keys here (PEM SubjectPublicKeyInfo, Ed25519),
 // then run `npm run build` and commit the four bundles. See docs/releases.md.
-export const trustedKeys: string[] = [];
+export const trustedKeys: string[] = [
+  "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFGB1DqJbYF93puQ2/Gql9pYagIKHvkgcwiQFBzGcWFU=\n-----END PUBLIC KEY-----\n",
+];
 const sha = z.string().regex(/^[a-f0-9]{64}$/);
 const manifest = z.strictObject({
   schema: z.literal(1),
