@@ -1,0 +1,59 @@
+# Tags and releases the actions themselves. See docs/ci.md.
+name: Release actions
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Actions version from package.json, without v
+        required: true
+      draft:
+        description: Rehearse with a draft release (no tag is created)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: release
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Check the request
+        env:
+          VERSION: ${{ inputs.version }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$VERSION" = "$(node -p 'require("./package.json").version')"
+          if [ "$DRAFT" != true ] && grep -q 'trustedKeys: string\[\] = \[\];' src/setup.ts; then
+            echo "::error::setup has no trusted publisher key"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: git diff --exit-code --stat -- setup run check dist
+      - run: npm test
+  release:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "v$VERSION" --draft="$DRAFT" \
+            --notes "MANTRA actions v$VERSION. Pin the full commit SHA $GITHUB_SHA."

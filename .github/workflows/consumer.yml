@@ -1,0 +1,99 @@
+# Real downloads from a published MANTRA release. Manual only: it cannot pass
+# until the release exists and its public key is in src/setup.ts.
+name: Consumer matrix
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact MANTRA version, without v
+        required: true
+        default: "0.1.0"
+permissions:
+  contents: read
+jobs:
+  consumer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: linux-x64 }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64 }
+          - { runner: macos-15-intel, target: darwin-x64 }
+          - { runner: macos-15, target: darwin-arm64 }
+          - { runner: windows-2025, target: win32-x64 }
+          - { runner: windows-11-arm, target: win32-arm64 }
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Confirm the runner is the advertised target
+        env:
+          TARGET: ${{ matrix.target }}
+        run: test "$(node -p 'process.platform + "-" + process.arch')" = "$TARGET"
+
+      - name: Offer a wrong digest
+        id: bad-digest
+        continue-on-error: true
+        uses: ./setup
+        with:
+          version: ${{ inputs.version }}
+          digest: "0000000000000000000000000000000000000000000000000000000000000000"
+      - name: The wrong digest was refused and PATH is unchanged
+        env:
+          OUTCOME: ${{ steps.bad-digest.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          ! command -v mantra
+
+      - id: setup
+        uses: ./setup
+        with:
+          version: ${{ inputs.version }}
+      - run: mantra --version
+
+      - id: run
+        uses: ./run
+        with:
+          declaration: consumer/workflow.json
+      - name: Compare with the local runner and store a baseline
+        env:
+          REPORT: ${{ steps.run.outputs.report }}
+        run: |
+          node tests/consumer.mjs local "$REPORT"
+          node tests/consumer.mjs baseline "$REPORT"
+
+      - uses: ./check
+        with:
+          declaration: consumer/workflow.json
+          mode: integrity
+          baseline: baseline
+      - uses: ./check
+        with:
+          declaration: consumer/workflow.json
+          mode: reproduction
+          baseline: baseline
+
+      - name: Alter the stored estimates
+        env:
+          REPORT: ${{ steps.run.outputs.report }}
+        run: node tests/consumer.mjs tamper "$REPORT"
+      - id: tampered
+        continue-on-error: true
+        uses: ./check
+        with:
+          declaration: consumer/workflow.json
+          mode: integrity
+          baseline: baseline
+      - name: The altered baseline was refused
+        env:
+          OUTCOME: ${{ steps.tampered.outcome }}
+        run: test "$OUTCOME" = failure
