@@ -102,16 +102,16 @@ The report records the revision, CLI version and digest, input hashes, arguments
 
 ## Use in a workflow
 
-The files in [`examples`](examples) show a setup job, a selected run and a pull request check. Replace `REPLACE_WITH_REVIEWED_COMMIT_SHA` with a full commit SHA that you have reviewed. The actions have no tagged release.
+The files in [`examples`](examples) show a setup job, a selected run and a pull request check. The examples pin commit `8e54554`; review it before using it. The actions have no tagged release.
 
 ```yaml
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
   with:
     persist-credentials: false
-- uses: mantra-opnca/mantra-actions/setup@REPLACE_WITH_REVIEWED_COMMIT_SHA
+- uses: mantra-opnca/mantra-actions/setup@8e545549afc9feb60a3b120798b7d805bf9d2422
   with:
     version: '0.1.0'
-- uses: mantra-opnca/mantra-actions/run@REPLACE_WITH_REVIEWED_COMMIT_SHA
+- uses: mantra-opnca/mantra-actions/run@8e545549afc9feb60a3b120798b7d805bf9d2422
 ```
 
 ## Data and trust

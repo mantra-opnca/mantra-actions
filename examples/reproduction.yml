@@ -16,10 +16,10 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: trusted-base
           persist-credentials: false
-      - uses: mantra-opnca/mantra-actions/setup@REPLACE_WITH_REVIEWED_COMMIT_SHA
+      - uses: mantra-opnca/mantra-actions/setup@8e545549afc9feb60a3b120798b7d805bf9d2422
         with:
           version: '0.1.0'
-      - uses: mantra-opnca/mantra-actions/check@REPLACE_WITH_REVIEWED_COMMIT_SHA
+      - uses: mantra-opnca/mantra-actions/check@8e545549afc9feb60a3b120798b7d805bf9d2422
         with:
           mode: reproduction
           baseline: trusted-base/baseline

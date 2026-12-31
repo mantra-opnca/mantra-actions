@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: mantra-opnca/mantra-actions/setup@REPLACE_WITH_REVIEWED_COMMIT_SHA
+      - uses: mantra-opnca/mantra-actions/setup@8e545549afc9feb60a3b120798b7d805bf9d2422
         with:
           version: '0.1.0'
       - run: mantra --version
