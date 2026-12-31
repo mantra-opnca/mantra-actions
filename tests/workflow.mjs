@@ -5,7 +5,12 @@ import fs from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { build } from "esbuild";
-import { generateKeyPairSync, sign, createHash } from "node:crypto";
+import {
+  generateKeyPairSync,
+  createPublicKey,
+  sign,
+  createHash,
+} from "node:crypto";
 const temp = () => fs.mkdtempSync(join(tmpdir(), "ma-test-"));
 const fake = resolve("tests/fake.mjs");
 const json = (p) => JSON.parse(fs.readFileSync(p));
@@ -87,7 +92,12 @@ test("signed raw binary, target and pin verification", async () => {
     setup(get([{ ...asset, name: "archive.zip" }])),
     /raw platform/,
   );
-  await assert.rejects(install("0.1.0"), /trust keys/);
+  await assert.rejects(install("0.1.0", undefined, []), /trust keys/);
+  const unknown = async (url) => {
+    const bytes = Buffer.from("{}");
+    return url.endsWith(".sig") ? sign(null, bytes, privateKey) : bytes;
+  };
+  await assert.rejects(setup(unknown), /manifest contents/);
 });
 test("validation refuses cycles, unknown dependencies, empty selections and unsafe paths", async () => {
   const { order, declaration, analysis } = await load("schema");
@@ -222,14 +232,21 @@ test(
     assert.deepEqual(records(a), records(single));
   },
 );
-test("packaged setup fails closed before publisher onboarding", () => {
+test("every production trust key is an Ed25519 public key", async () => {
+  const { trustedKeys } = await load("setup");
+  for (const key of trustedKeys) {
+    assert.match(key, /^-----BEGIN PUBLIC KEY-----/);
+    assert.equal(createPublicKey(key).asymmetricKeyType, "ed25519");
+  }
+});
+test("packaged setup refuses an inexact version and leaves PATH alone", () => {
   const file = join(temp(), "path");
   const result = spawnSync(process.execPath, [resolve("setup/index.cjs")], {
     encoding: "utf8",
-    env: { INPUT_VERSION: "0.1.0", GITHUB_PATH: file },
+    env: { INPUT_VERSION: "latest", GITHUB_PATH: file },
   });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /trust keys/);
+  assert.match(result.stderr, /exact version/);
   assert.equal(fs.existsSync(file), false);
 });
 test("action files expose failures without publishing scientific values", () => {

@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 
-// Add reviewed production public keys here before enabling real releases.
-const trustedKeys: string[] = [];
+// Add reviewed production public keys here (PEM SubjectPublicKeyInfo, Ed25519),
+// then run `npm run build` and commit the four bundles. See docs/releases.md.
+export const trustedKeys: string[] = [];
 const sha = z.string().regex(/^[a-f0-9]{64}$/);
 const manifest = z.strictObject({
   schema: z.literal(1),
@@ -20,7 +21,7 @@ const manifest = z.strictObject({
   ),
 });
 async function download(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(90000) });
+  const response = await fetch(url, { signal: AbortSignal.timeout(600000) });
   if (!response.ok) throw Error("release download failed");
   return Buffer.from(await response.arrayBuffer());
 }
@@ -42,7 +43,12 @@ export async function install(
   const signature = await get(root + "manifest.json.sig");
   if (!keys.some((k) => verify(null, bytes, k, signature)))
     throw Error("invalid manifest signature");
-  const m = manifest.parse(JSON.parse(bytes.toString()));
+  let m: z.infer<typeof manifest>;
+  try {
+    m = manifest.parse(JSON.parse(bytes.toString()));
+  } catch {
+    throw Error("invalid manifest contents");
+  }
   const matches = m.assets.filter((a) => a.platform === target);
   if (
     m.version !== version ||
@@ -66,7 +72,7 @@ export async function install(
     execFileSync(path, ["--version"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-      timeout: 10000,
+      timeout: 60000,
     }).trim() !==
     "mantra " + version
   )
