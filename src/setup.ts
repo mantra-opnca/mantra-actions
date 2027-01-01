@@ -22,11 +22,45 @@ const manifest = z.strictObject({
     }),
   ),
 });
-async function download(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(600000) });
-  if (!response.ok) throw Error("release download failed");
-  return Buffer.from(await response.arrayBuffer());
+// Waits before the second and third attempts, in milliseconds.
+export const delays = [1000, 4000];
+class RequestError extends Error {
+  constructor(
+    what: string,
+    readonly status?: number,
+  ) {
+    super(what + " failed" + (status ? " with HTTP status " + status : ""));
+  }
 }
+// Repeats a request after a network error or a status that may pass.
+async function request<T>(
+  what: string,
+  url: string,
+  timeout: number,
+  read: (response: Response) => Promise<T>,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    let status: number | undefined;
+    try {
+      const signal = AbortSignal.timeout(timeout);
+      const response = await fetch(url, { signal, headers });
+      if (response.ok) return await read(response);
+      status = response.status;
+    } catch {
+      // A network error has no status.
+    }
+    const passing =
+      !status || status === 408 || status === 429 || status >= 500;
+    if (!passing || attempt >= delays.length)
+      throw new RequestError(what, status);
+    await new Promise((done) => setTimeout(done, delays[attempt]));
+  }
+}
+const download = (url: string) =>
+  request("release download", url, 600000, async (r) =>
+    Buffer.from(await r.arrayBuffer()),
+  );
 const exact = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/;
 const api = "https://api.github.com/repos/mantra-opnca/mantra/releases";
 const release = z.object({
@@ -36,22 +70,17 @@ const release = z.object({
 });
 // The token goes to the API only. Release files are public and need none.
 async function query(url: string, token?: string): Promise<unknown> {
-  let response: Response;
   try {
-    response = await fetch(url, {
-      signal: AbortSignal.timeout(60000),
-      headers: {
-        accept: "application/vnd.github+json",
-        "x-github-api-version": "2022-11-28",
-        ...(token ? { authorization: "Bearer " + token } : {}),
-      },
+    return await request("release lookup", url, 60000, (r) => r.json(), {
+      accept: "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+      ...(token ? { authorization: "Bearer " + token } : {}),
     });
-    if (response.ok) return await response.json();
-  } catch {
-    throw Error("release lookup failed");
+  } catch (error) {
+    if (error instanceof RequestError && error.status === 404)
+      throw Error("no published release matches");
+    throw error;
   }
-  if (response.status === 404) throw Error("no published release matches");
-  throw Error("release lookup failed with HTTP status " + response.status);
 }
 // Turns an exact version, a tag, `latest` or a partial version into one exact
 // version. The answer is unsigned, so `install` still checks the signed manifest.

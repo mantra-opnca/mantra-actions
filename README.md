@@ -138,8 +138,8 @@ The `mantra` process inherits the environment of the job. Give the job a read-on
 
 Within v1, the inputs and outputs of the actions, declaration schema 1 and the existing report fields keep their meaning. New ones may be added. The actions and MANTRA have separate version numbers.
 
-- No download from a published MANTRA release has been tested.
-- The repository's tests run on Linux x64 with a stand-in for the CLI. The example above was also run on macOS arm64 with a locally built CLI. No other target has been verified.
+- The [consumer matrix](https://github.com/mantra-opnca/mantra-actions/actions/runs/53215529462) installed MANTRA 0.1.0 and passed on GitHub's Linux, macOS and Windows runners, x64 and arm64. No other MANTRA release has been tested.
+- Every pull request is tested on Linux x64 with a stand-in for the CLI. Failed analyses and drift in a reproduction are tested only that way.
 - Only `fit` and seeded `simulate` can be declared.
 - Reproduction needs the identical executable, so a baseline from one platform cannot be reproduced on another.
 - `setup` keeps no cache and downloads the executable in every job.

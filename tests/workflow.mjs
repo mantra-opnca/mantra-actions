@@ -186,6 +186,33 @@ test("failed lookups are refused", async (t) => {
   github(t, [], { latest: published("nightly") });
   await assert.rejects(select("latest"), /no published release/);
 });
+test("requests are repeated only after a failure that may pass", async (t) => {
+  const { resolve: select, install, delays } = await load("setup");
+  delays.fill(0);
+  let answers;
+  const fetch = t.mock.method(globalThis, "fetch", async () => {
+    const next = answers.shift();
+    if (next === undefined) throw TypeError("fetch failed");
+    return typeof next === "number" ? new Response("", { status: next }) : next;
+  });
+  const calls = async (list, run, expected) => {
+    answers = list;
+    const before = fetch.mock.callCount();
+    if (expected instanceof RegExp) await assert.rejects(run, expected);
+    else assert.equal(await run(), expected);
+    return fetch.mock.callCount() - before;
+  };
+  const latest = () => select("latest");
+  const good = () => Response.json(published("v0.1.0"));
+  assert.equal(await calls([503, undefined, good()], latest, "0.1.0"), 3);
+  assert.equal(await calls([429, good()], latest, "0.1.0"), 2);
+  assert.equal(await calls([500, 500, 502], latest, /HTTP status 502/), 3);
+  assert.equal(await calls([403], latest, /HTTP status 403/), 1);
+  assert.equal(await calls([404], latest, /no published release/), 1);
+  const exact = () => install("0.1.0");
+  assert.equal(await calls([404], exact, /download failed with .* 404/), 1);
+  assert.equal(await calls([], exact, /^Error: release download failed$/), 3);
+});
 test("a resolved version still needs its own signed manifest", async (t) => {
   const { resolve: select, install } = await load("setup");
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");

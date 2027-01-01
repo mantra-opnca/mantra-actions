@@ -4,11 +4,11 @@ Actions and MANTRA CLI versions advance independently. Each release of the actio
 
 A commit from before 1.0.0 can be replaced by v1 without other changes. Exact versions, declaration schema 1, reports and baselines are the same. `setup` now also takes `latest`, partial versions, a tag with its `v` and a `token`.
 
-| Layer | Evidence | Remaining gate |
-| --- | --- | --- |
-| Actions 1.0.0 | Linux x64 workflow with a stand-in executable | [Consumer matrix](ci.md#consumer-matrix) |
-| MANTRA 0.1.0 local build | macOS arm64 synthetic fit and simulation | Verify the specific published binary |
-| Linux, macOS and Windows on x64 and arm64 | Target routing only | Signed assets and a passing matrix job for each target |
+| Actions | MANTRA | Verified targets | Evidence |
+| --- | --- | --- | --- |
+| 1.0.0 | 0.1.0 | `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `win32-x64`, `win32-arm64` | [Consumer matrix](https://github.com/mantra-opnca/mantra-actions/actions/runs/53215529462) with the signed release, synthetic fit and simulation |
+
+Failed analyses and drift in a reproduction are tested with a stand-in executable, on Linux x64.
 
 ## Publisher interface
 
@@ -18,7 +18,7 @@ The installer uses the runner Node process platform and architecture. It reads `
 {"schema":1,"version":"0.1.0","assets":[{"platform":"linux-x64","name":"mantra-linux-x64","sha256":"<digest>"}]}
 ```
 
-Supported naming patterns use linux, darwin or win32, a hyphen, then x64 or arm64. Windows adds .exe. The six asset names are `mantra-linux-x64`, `mantra-linux-arm64`, `mantra-darwin-x64`, `mantra-darwin-arm64`, `mantra-win32-x64.exe` and `mantra-win32-arm64.exe`. The manifest has no fields beyond those in the sample, and `manifest.json.sig` is the 64 signature bytes without any text encoding. Only raw executables are accepted. Archives are refused. The installer checks signature, version, unique target, fixed filename, optional additional digest, actual digest and executable version before changing PATH. No binary cache is used.
+Supported naming patterns use linux, darwin or win32, a hyphen, then x64 or arm64. Windows adds .exe. The six asset names are `mantra-linux-x64`, `mantra-linux-arm64`, `mantra-darwin-x64`, `mantra-darwin-arm64`, `mantra-win32-x64.exe` and `mantra-win32-arm64.exe`. The manifest has no fields beyond those in the sample, and `manifest.json.sig` is the 64 signature bytes without any text encoding. Only raw executables are accepted. Archives are refused. The installer checks signature, version, unique target, fixed filename, optional additional digest, actual digest and executable version before changing PATH. No binary cache is used. A request is made up to three times after a network error or HTTP status 408, 429 or 5xx, and a final failure names the status.
 
 Review the public key independently of the downloaded manifest. Add each approved key to `trustedKeys` in `src/setup.ts` as a PEM `PUBLIC KEY` string, run `npm run build` and `npm test`, and commit `setup/index.cjs`, `run/index.cjs`, `check/index.cjs` and `dist/local.cjs` with the source in a reviewed PR. During rotation, ship both reviewed keys before switching signing keys, then retire the old key in the next pin. If compromised, withdraw affected pins and review affected baselines. Test keys never enter the production trust list.
 
