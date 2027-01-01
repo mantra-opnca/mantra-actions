@@ -1,5 +1,5 @@
 import { appendFileSync } from "node:fs";
-import { install } from "./setup.js";
+import { install, resolve } from "./setup.js";
 import { run } from "./engine.js";
 import { z } from "zod";
 const input = (key: string) => process.env["INPUT_" + key.toUpperCase()];
@@ -13,8 +13,14 @@ async function main() {
   const action =
     process.env.GITHUB_ACTION_PATH?.split(/[\\/]/).pop() ?? process.argv[2];
   if (action === "setup") {
+    const selector = input("version") ?? "";
+    const token = input("token") || undefined;
+    // The downloaded executable inherits the environment.
+    delete process.env.INPUT_TOKEN;
+    const version = await resolve(selector, token);
+    console.log("MANTRA " + selector + " is version " + version);
     const { dir, ...values } = await install(
-      input("version") ?? "",
+      version,
       input("digest") || undefined,
     );
     if (/[\r\n]/.test(dir)) throw Error("invalid path");
@@ -71,7 +77,7 @@ main().catch((err) => {
   console.error(
     err instanceof z.ZodError
       ? "Invalid action inputs"
-      : /^((publisher|explicit|invalid manifest|download digest|unsupported or ambiguous|exact version|binary version|release download|expected raw) )/.test(
+      : /^((publisher|explicit|invalid manifest|download digest|unsupported or ambiguous|exact version|invalid version|no published|release lookup|binary version|release download|expected raw) )/.test(
             err.message,
           )
         ? err.message

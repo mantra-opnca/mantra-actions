@@ -1,4 +1,5 @@
-# Template. Replace the action pin with a reviewed commit that contains the publisher key.
+# Template. Reproduction needs the executable that made the baseline, so the MANTRA version is exact
+# and the actions are pinned by commit. Replace the pin with the commit that you reviewed.
 name: MANTRA reproduction
 on: pull_request
 permissions:

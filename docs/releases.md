@@ -1,10 +1,12 @@
 # Release and trust contract
 
-Actions and MANTRA CLI versions advance independently. Pin actions to reviewed full commit SHAs. Select a CLI by exact version, without the v prefix. No tag of the actions has been published. Migration from version 0.1.0 will require reviewing changes to schema 1, release trust and CLI compatibility before changing pins. Never regenerate baselines automatically during an upgrade.
+Actions and MANTRA CLI versions advance independently. Each release of the actions has a fixed tag such as `v1.0.0`, and `v1` moves to the newest compatible one. Pin the full commit SHA, and name the CLI by exact version, where results must stay reproducible. Never regenerate baselines automatically during an upgrade.
+
+A commit from before 1.0.0 can be replaced by v1 without other changes. Exact versions, declaration schema 1, reports and baselines are the same. `setup` now also takes `latest`, partial versions, a tag with its `v` and a `token`.
 
 | Layer | Evidence | Remaining gate |
 | --- | --- | --- |
-| Actions 0.1.0 | Linux x64 workflow with a stand-in executable | [Consumer matrix](ci.md#consumer-matrix) |
+| Actions 1.0.0 | Linux x64 workflow with a stand-in executable | [Consumer matrix](ci.md#consumer-matrix) |
 | MANTRA 0.1.0 local build | macOS arm64 synthetic fit and simulation | Verify the specific published binary |
 | Linux, macOS and Windows on x64 and arm64 | Target routing only | Signed assets and a passing matrix job for each target |
 
@@ -19,6 +21,12 @@ The installer uses the runner Node process platform and architecture. It reads `
 Supported naming patterns use linux, darwin or win32, a hyphen, then x64 or arm64. Windows adds .exe. The six asset names are `mantra-linux-x64`, `mantra-linux-arm64`, `mantra-darwin-x64`, `mantra-darwin-arm64`, `mantra-win32-x64.exe` and `mantra-win32-arm64.exe`. The manifest has no fields beyond those in the sample, and `manifest.json.sig` is the 64 signature bytes without any text encoding. Only raw executables are accepted. Archives are refused. The installer checks signature, version, unique target, fixed filename, optional additional digest, actual digest and executable version before changing PATH. No binary cache is used.
 
 Review the public key independently of the downloaded manifest. Add each approved key to `trustedKeys` in `src/setup.ts` as a PEM `PUBLIC KEY` string, run `npm run build` and `npm test`, and commit `setup/index.cjs`, `run/index.cjs`, `check/index.cjs` and `dist/local.cjs` with the source in a reviewed PR. During rotation, ship both reviewed keys before switching signing keys, then retire the old key in the next pin. If compromised, withdraw affected pins and review affected baselines. Test keys never enter the production trust list.
+
+## Choosing a release
+
+`setup` turns its `version` input into one exact version before it reads a manifest. An exact version or tag needs no lookup. `latest` asks the GitHub API for the release marked as latest. A partial version reads the whole release list and takes the highest stable `vX.Y.Z` with that prefix. Drafts, prereleases and other tags are never chosen this way.
+
+The API's answer is not signed. Whoever controls it could choose an older signed release, but not an executable that MANTRA did not sign, because the signed manifest must name the chosen version. An exact version removes that choice, and `digest` also fixes the bytes.
 
 ## Before a target is advertised
 

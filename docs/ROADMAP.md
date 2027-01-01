@@ -1,6 +1,6 @@
 # MANTRA Actions before v1
 
-This is the plan that the 21 linked issues were opened from. M0 to M5 were completed before the repository became public, and M6 covers the published release. Issue text records the requirements as first written, including runner and visibility choices that have since changed. Each entry below gives its ID, type, area, prerequisites and acceptance test. Use one milestone, one type label and one area label per issue. GitHub records the blocking dependencies.
+This is the plan that the linked issues were opened from. M0 to M5 were completed before the repository became public, and M6 covers the published release. Issue text records the requirements as first written, including runner and visibility choices that have since changed. Each entry below gives its ID, type, area, prerequisites and acceptance test. Use one milestone, one type label and one area label per issue. GitHub records the blocking dependencies.
 
 Each issue records the user goal, exclusions, failure behavior and evidence. Link pull requests to their issues.
 
@@ -59,3 +59,5 @@ Each issue records the user goal, exclusions, failure behavior and evidence. Lin
 **[#20](https://github.com/mantra-opnca/mantra-actions/issues/20) M6.2 · Run the clean consumer matrix** (test, integration). Requires M6.1, M5.2 and M5.3. Exercise a separate consumer on each supported runner with real downloads. Compare local and CI outcomes, including negative cases and failure reports. Keep unsupported runner combinations visible.
 
 **[#21](https://github.com/mantra-opnca/mantra-actions/issues/21) M6.3 · Prepare public release** (docs, release). Requires M6.2. Review the compatibility table, migration notes, SHA pins and evidence before public visibility and tagged releases. Keep publication and closure of #492 pending that review.
+
+**[#23](https://github.com/mantra-opnca/mantra-actions/issues/23) M6.4 · Select a MANTRA release** (feature, setup). Requires M2.3. Let setup name any published release by exact version or tag, `latest` or a partial version. Resolve it to one exact version before the signed manifest is read. Never choose a draft or prerelease unless it is named exactly. Test ordering, several result pages, no match and API failure.

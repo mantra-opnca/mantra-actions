@@ -4,11 +4,27 @@ These GitHub Actions are for a pharmacometrician or analyst who keeps a populati
 
 | Action | Inputs | Outputs |
 | --- | --- | --- |
-| `setup` | Exact `version`, optional additional SHA-256 `digest` | `version`, executable `path`, verified `digest`. The executable is added to PATH for later steps. |
+| `setup` | `version`, optional additional SHA-256 `digest`, optional `token` | Exact `version`, executable `path`, verified `digest`. The executable is added to PATH for later steps. |
 | `run` | Optional `declaration` and comma-separated `ids` | `report` path, `mode`, JSON `runs` with status and relative bundle paths |
 | `check` | The same selection, a `baseline` directory and a `mode` of `integrity` or `reproduction` | The same outputs, with the requested mode |
 
 `setup` downloads the executable of a published [MANTRA release](https://github.com/mantra-opnca/mantra/releases) and runs it only after the release's signed manifest verifies against the key in [`src/setup.ts`](src/setup.ts) and the download matches its digest. `run` and `check` also work with a `mantra` executable that is already on the runner.
+
+## Choose a MANTRA release
+
+The `version` input of `setup` names any published release.
+
+| `version` | What is installed |
+| --- | --- |
+| `'0.1.0'` or `v0.1.0` | That release. A prerelease is installed only when it is named this way. |
+| `latest` | The release that GitHub marks as the latest |
+| `'0.1'` or `'0'` | The newest stable release whose number starts that way |
+
+Put quotes around a number, because YAML reads `0.10` as `0.1`. If nothing matches, the step fails. The `version` output is always the exact version that was installed.
+
+Use an exact version for a reproduction check. `latest` and partial versions change when MANTRA is released, and a baseline made with another executable is refused.
+
+`latest` and partial versions are looked up on api.github.com with the token of the job, which raises GitHub's rate limit. The token needs no permission and is sent nowhere else. On GitHub Enterprise Server the lookup has no token unless `token` gives one for github.com.
 
 ## A worked example
 
@@ -100,16 +116,16 @@ The report records the revision, CLI version and digest, input hashes, arguments
 
 ## Use in a workflow
 
-The files in [`examples`](examples) show a setup job, a selected run and a pull request check. The examples pin commit `8e54554`; review it before using it. The actions have no tagged release.
+The files in [`examples`](examples) show a setup job, a selected run and a pull request check. The tag `v1` follows the compatible releases of the actions. A tag such as `v1.0.0` names one release, and a full commit SHA cannot be moved. Pin the SHA where an analysis must stay reproducible.
 
 ```yaml
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
   with:
     persist-credentials: false
-- uses: mantra-opnca/mantra-actions/setup@8e545549afc9feb60a3b120798b7d805bf9d2422
+- uses: mantra-opnca/mantra-actions/setup@v1
   with:
     version: '0.1.0'
-- uses: mantra-opnca/mantra-actions/run@8e545549afc9feb60a3b120798b7d805bf9d2422
+- uses: mantra-opnca/mantra-actions/run@v1
 ```
 
 ## Data and trust
@@ -118,9 +134,9 @@ Bundles include the event data. Reports include declared output values when they
 
 The `mantra` process inherits the environment of the job. Give the job a read-only token and no secrets, and never use `pull_request_target`. The [release and trust contract](docs/releases.md) describes how a downloaded executable is checked.
 
-## Experimental features and limits
+## Compatibility and limits
 
-The actions are at version 0.1.0 and have not reached 1.0. The declaration schema, report fields and release contract may change.
+Within v1, the inputs and outputs of the actions, declaration schema 1 and the existing report fields keep their meaning. New ones may be added. The actions and MANTRA have separate version numbers.
 
 - No download from a published MANTRA release has been tested.
 - The repository's tests run on Linux x64 with a stand-in for the CLI. The example above was also run on macOS arm64 with a locally built CLI. No other target has been verified.

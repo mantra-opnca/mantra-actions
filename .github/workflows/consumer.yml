@@ -97,3 +97,69 @@ jobs:
         env:
           OUTCOME: ${{ steps.tampered.outcome }}
         run: test "$OUTCOME" = failure
+
+  # Every way of naming a release, compared with GitHub's own list. One platform is enough:
+  # the choice of a version does not depend on the runner.
+  selectors:
+    if: ${{ !contains(inputs.version, '-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask GitHub which versions to expect
+        id: expected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          partial="${VERSION%.*}"
+          latest="$(gh api repos/mantra-opnca/mantra/releases/latest --jq .tag_name)"
+          newest="$(gh api --paginate repos/mantra-opnca/mantra/releases \
+            --jq '.[] | select((.draft or .prerelease) | not) | .tag_name' \
+            | grep -E "^v${partial//./\\.}\.[0-9]+$" | sort -V | tail -n 1)"
+          {
+            echo "partial=$partial"
+            echo "latest=${latest#v}"
+            echo "newest=${newest#v}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Name a release that does not exist
+        id: missing
+        continue-on-error: true
+        uses: ./setup
+        with:
+          version: "0.0"
+      - name: It was refused and PATH is unchanged
+        env:
+          OUTCOME: ${{ steps.missing.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          ! command -v mantra
+
+      - id: latest
+        uses: ./setup
+        with:
+          version: latest
+      - id: partial
+        uses: ./setup
+        with:
+          version: ${{ steps.expected.outputs.partial }}
+      - id: tag
+        uses: ./setup
+        with:
+          version: v${{ inputs.version }}
+      - name: Compare the installed versions
+        env:
+          VERSION: ${{ inputs.version }}
+          EXPECTED_LATEST: ${{ steps.expected.outputs.latest }}
+          EXPECTED_PARTIAL: ${{ steps.expected.outputs.newest }}
+          LATEST: ${{ steps.latest.outputs.version }}
+          PARTIAL: ${{ steps.partial.outputs.version }}
+          TAG: ${{ steps.tag.outputs.version }}
+        run: |
+          test -n "$LATEST" && test "$LATEST" = "$EXPECTED_LATEST"
+          test -n "$PARTIAL" && test "$PARTIAL" = "$EXPECTED_PARTIAL"
+          test "$TAG" = "$VERSION"
+          test "$(mantra --version)" = "mantra $VERSION"

@@ -27,6 +27,63 @@ async function download(url: string) {
   if (!response.ok) throw Error("release download failed");
   return Buffer.from(await response.arrayBuffer());
 }
+const exact = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/;
+const api = "https://api.github.com/repos/mantra-opnca/mantra/releases";
+const release = z.object({
+  tag_name: z.string(),
+  draft: z.boolean(),
+  prerelease: z.boolean(),
+});
+// The token goes to the API only. Release files are public and need none.
+async function query(url: string, token?: string): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      signal: AbortSignal.timeout(60000),
+      headers: {
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+        ...(token ? { authorization: "Bearer " + token } : {}),
+      },
+    });
+    if (response.ok) return await response.json();
+  } catch {
+    throw Error("release lookup failed");
+  }
+  if (response.status === 404) throw Error("no published release matches");
+  throw Error("release lookup failed with HTTP status " + response.status);
+}
+// Turns an exact version, a tag, `latest` or a partial version into one exact
+// version. The answer is unsigned, so `install` still checks the signed manifest.
+export async function resolve(selector: string, token?: string) {
+  const name = selector.replace(/^v/, "");
+  if (exact.test(name)) return name;
+  const partial = /^\d+(?:\.\d+)?$/.test(name);
+  if (selector !== "latest" && !partial)
+    throw Error("invalid version selector");
+  const found: number[][] = [];
+  const add = (data: unknown) => {
+    const parsed = release.safeParse(data);
+    if (!parsed.success) throw Error("release lookup failed");
+    const { tag_name, draft, prerelease } = parsed.data;
+    if (!draft && !prerelease && /^v\d+\.\d+\.\d+$/.test(tag_name))
+      found.push(tag_name.slice(1).split(".").map(Number));
+  };
+  if (!partial) add(await query(api + "/latest", token));
+  else
+    for (let page = 1; ; page++) {
+      const data = await query(api + "?per_page=100&page=" + page, token);
+      if (!Array.isArray(data)) throw Error("release lookup failed");
+      data.forEach(add);
+      if (data.length < 100) break;
+    }
+  const prefix = partial ? name.split(".").map(Number) : [];
+  const [best] = found
+    .filter((v) => prefix.every((x, i) => v[i] === x))
+    .sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2]);
+  if (!best) throw Error("no published release matches");
+  return best.join(".");
+}
 export async function install(
   version: string,
   pin?: string,
@@ -34,8 +91,7 @@ export async function install(
   get = download,
   target = process.platform + "-" + process.arch,
 ) {
-  if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))
-    throw Error("exact version required");
+  if (!exact.test(version)) throw Error("exact version required");
   if (!keys.length) throw Error("publisher trust keys pending public releases");
   const root =
     "https://github.com/mantra-opnca/mantra/releases/download/v" +

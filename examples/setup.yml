@@ -1,4 +1,4 @@
-# Template. Replace the action pin with a reviewed commit that contains the publisher key.
+# Template. `v1` follows compatible releases of the actions. A full commit SHA never changes.
 name: MANTRA setup
 on: workflow_dispatch
 permissions:
@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: mantra-opnca/mantra-actions/setup@8e545549afc9feb60a3b120798b7d805bf9d2422
+      - uses: mantra-opnca/mantra-actions/setup@v1
         with:
-          version: '0.1.0'
+          version: latest # or an exact version, or a quoted partial one such as '0.1'
       - run: mantra --version
