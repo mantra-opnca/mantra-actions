@@ -1,7 +1,5 @@
 # MANTRA Actions
 
-**MANTRA is still under development. Installation is not recommended.**
-
 These GitHub Actions are for a pharmacometrician or analyst who keeps a population PK analysis in a repository and wants to know whether a later run still gives the reviewed result. [MANTRA](https://mantra.tools/) does the fitting and simulation. The actions run the analyses named in a declaration file, then compare a new run with a stored baseline. The methods are described in the [MANTRA book](https://book.mantra.tools/).
 
 | Action | Inputs | Outputs |
@@ -10,7 +8,7 @@ These GitHub Actions are for a pharmacometrician or analyst who keeps a populati
 | `run` | Optional `declaration` and comma-separated `ids` | `report` path, `mode`, JSON `runs` with status and relative bundle paths |
 | `check` | The same selection, a `baseline` directory and a `mode` of `integrity` or `reproduction` | The same outputs, with the requested mode |
 
-`setup` installs nothing at present. The list of trusted publisher keys in [`src/setup.ts`](src/setup.ts) is empty, so the action stops with an error before any download. `run` and `check` work with a `mantra` executable that is already on the runner.
+`setup` downloads the executable of a published [MANTRA release](https://github.com/mantra-opnca/mantra/releases) and runs it only after the release's signed manifest verifies against the key in [`src/setup.ts`](src/setup.ts) and the download matches its digest. `run` and `check` also work with a `mantra` executable that is already on the runner.
 
 ## A worked example
 
