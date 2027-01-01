@@ -20,7 +20,7 @@ The consumer lives in this repository. It does not exercise a `uses:` reference 
 
 ## Release the actions
 
-The actions and the MANTRA CLI have separate version numbers. Publishing `vX.Y.Z` also moves the tag `vX` to the same commit. A prerelease does not move it.
+The actions and the MANTRA CLI have separate version numbers. Publishing `vX.Y.Z` also moves the tag `vX` to the same commit. A prerelease does not move it. No branch may have the name of a release tag, because `@v1` would then find the branch.
 
 1. Set `version` in `package.json` and `package-lock.json`, rebuild and merge to `main`.
 2. Run the consumer matrix on that commit. Publishing is refused until it has passed there.
