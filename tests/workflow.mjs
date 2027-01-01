@@ -99,6 +99,142 @@ test("signed raw binary, target and pin verification", async () => {
   };
   await assert.rejects(setup(unknown), /manifest contents/);
 });
+// Answers fetch from a list of releases and records every request.
+function github(t, releases, { status = 200, latest, files = {} } = {}) {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push({ url, auth: options.headers?.authorization });
+    const { pathname, hostname, searchParams } = new URL(url);
+    if (hostname !== "api.github.com") {
+      const body = files[pathname.split("/").pop()];
+      return new Response(body, { status: body ? 200 : 404 });
+    }
+    if (status !== 200) return new Response("{}", { status });
+    if (pathname.endsWith("/latest"))
+      return latest
+        ? Response.json(latest)
+        : new Response("{}", { status: 404 });
+    const size = Number(searchParams.get("per_page"));
+    const start = (Number(searchParams.get("page")) - 1) * size;
+    return Response.json(releases.slice(start, start + size));
+  });
+  return calls;
+}
+const published = (tag_name, extra) => ({
+  tag_name,
+  draft: false,
+  prerelease: false,
+  ...extra,
+});
+test("version selectors resolve to one exact published release", async (t) => {
+  const { resolve: select } = await load("setup");
+  const releases = [
+    published("v1.0.0-rc.1", { prerelease: true }),
+    published("v0.11.0", { draft: true }),
+    published("v0.12.0", { prerelease: true }),
+    published("rehearsal-v0.13.0"),
+    published("v0.9.0"),
+    published("v0.10.0"),
+    published("v0.10.2"),
+    published("v0.1.0"),
+    ...Array.from({ length: 100 }, (_, i) => published("v0.2." + i)),
+    published("v3.0.1"),
+  ];
+  const calls = github(t, releases, { latest: published("v0.10.2") });
+  for (const [selector, version] of [
+    ["0.1.0", "0.1.0"],
+    ["v0.1.0", "0.1.0"],
+    ["v0.2.0-rc.1", "0.2.0-rc.1"],
+  ])
+    assert.equal(await select(selector, "secret"), version);
+  assert.equal(calls.length, 0);
+  for (const [selector, version] of [
+    ["latest", "0.10.2"],
+    ["0", "0.10.2"],
+    ["0.1", "0.1.0"],
+    ["v0.10", "0.10.2"],
+    ["0.2", "0.2.99"],
+    ["3", "3.0.1"],
+  ])
+    assert.equal(await select(selector, "secret"), version);
+  assert.ok(calls.every((c) => c.auth === "Bearer secret"));
+  for (const selector of ["1", "0.11", "0.12", "0.13", "2"])
+    await assert.rejects(select(selector), /no published release/);
+  assert.equal(calls.at(-1).auth, undefined);
+  const before = calls.length;
+  for (const selector of [
+    "",
+    "v",
+    "vlatest",
+    "Latest",
+    "0.1.x",
+    "^0.1",
+    "0.1 ",
+  ])
+    await assert.rejects(select(selector), /invalid version selector/);
+  assert.equal(calls.length, before);
+});
+test("failed lookups are refused", async (t) => {
+  const { resolve: select } = await load("setup");
+  github(t, [], { status: 403 });
+  await assert.rejects(select("latest"), /lookup failed with HTTP status 403/);
+  t.mock.restoreAll();
+  github(t, [{ name: "unexpected" }]);
+  await assert.rejects(select("0.1"), /lookup failed/);
+  await assert.rejects(select("latest"), /no published release/);
+  t.mock.restoreAll();
+  github(t, [], { latest: published("nightly") });
+  await assert.rejects(select("latest"), /no published release/);
+});
+test("requests are repeated only after a failure that may pass", async (t) => {
+  const { resolve: select, install, delays } = await load("setup");
+  delays.fill(0);
+  let answers;
+  const fetch = t.mock.method(globalThis, "fetch", async () => {
+    const next = answers.shift();
+    if (next === undefined) throw TypeError("fetch failed");
+    return typeof next === "number" ? new Response("", { status: next }) : next;
+  });
+  const calls = async (list, run, expected) => {
+    answers = list;
+    const before = fetch.mock.callCount();
+    if (expected instanceof RegExp) await assert.rejects(run, expected);
+    else assert.equal(await run(), expected);
+    return fetch.mock.callCount() - before;
+  };
+  const latest = () => select("latest");
+  const good = () => Response.json(published("v0.1.0"));
+  assert.equal(await calls([503, undefined, good()], latest, "0.1.0"), 3);
+  assert.equal(await calls([429, good()], latest, "0.1.0"), 2);
+  assert.equal(await calls([500, 500, 502], latest, /HTTP status 502/), 3);
+  assert.equal(await calls([403], latest, /HTTP status 403/), 1);
+  assert.equal(await calls([404], latest, /no published release/), 1);
+  const exact = () => install("0.1.0");
+  assert.equal(await calls([404], exact, /download failed with .* 404/), 1);
+  assert.equal(await calls([], exact, /^Error: release download failed$/), 3);
+});
+test("a resolved version still needs its own signed manifest", async (t) => {
+  const { resolve: select, install } = await load("setup");
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const keys = [publicKey.export({ format: "pem", type: "spki" })];
+  const manifest = Buffer.from(
+    JSON.stringify({ schema: 1, version: "0.0.9", assets: [] }),
+  );
+  const calls = github(t, [published("v0.1.0")], {
+    files: {
+      "manifest.json": manifest,
+      "manifest.json.sig": sign(null, manifest, privateKey),
+    },
+  });
+  const version = await select("0.1", "secret");
+  await assert.rejects(install(version, undefined, keys), /unsupported/);
+  const downloads = calls.filter((c) => !c.url.includes("api.github.com"));
+  assert.equal(downloads.length, 2);
+  for (const { url, auth } of downloads) {
+    assert.match(url, /\/download\/v0\.1\.0\//);
+    assert.equal(auth, undefined);
+  }
+});
 test("validation refuses cycles, unknown dependencies, empty selections and unsafe paths", async () => {
   const { order, declaration, analysis } = await load("schema");
   const r = json("consumer/.mantra/actions.json").runs[0];
@@ -239,14 +375,14 @@ test("every production trust key is an Ed25519 public key", async () => {
     assert.equal(createPublicKey(key).asymmetricKeyType, "ed25519");
   }
 });
-test("packaged setup refuses an inexact version and leaves PATH alone", () => {
+test("packaged setup refuses a malformed version and leaves PATH alone", () => {
   const file = join(temp(), "path");
   const result = spawnSync(process.execPath, [resolve("setup/index.cjs")], {
     encoding: "utf8",
-    env: { INPUT_VERSION: "latest", GITHUB_PATH: file },
+    env: { INPUT_VERSION: ">=0.1.0", GITHUB_PATH: file },
   });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /exact version/);
+  assert.match(result.stderr, /invalid version selector/);
   assert.equal(fs.existsSync(file), false);
 });
 test("action files expose failures without publishing scientific values", () => {

@@ -18,6 +18,9 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +37,17 @@ jobs:
           test "$VERSION" = "$(node -p 'require("./package.json").version')"
           if [ "$DRAFT" != true ] && grep -q 'trustedKeys: string\[\] = \[\];' src/setup.ts; then
             echo "::error::setup has no trusted publisher key"
+            exit 1
+          fi
+      - name: Require a passing consumer matrix on this commit
+        if: ${{ !inputs.draft }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow consumer.yml \
+            --commit "$GITHUB_SHA" --status success --json databaseId --jq length)"
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::the consumer matrix has not passed on $GITHUB_SHA"
             exit 1
           fi
       - run: npm ci
@@ -56,4 +70,20 @@ jobs:
         run: |
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "v$VERSION" --draft="$DRAFT" \
-            --notes "MANTRA actions v$VERSION. Pin the full commit SHA $GITHUB_SHA."
+            --notes "MANTRA actions v$VERSION, commit $GITHUB_SHA. Use the full SHA where an analysis must stay reproducible."
+      - name: Move the major tag
+        if: ${{ !inputs.draft && !contains(inputs.version, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          major="v${VERSION%%.*}"
+          refs="repos/$GITHUB_REPOSITORY/git"
+          if gh api "$refs/ref/tags/$major" --silent 2>/dev/null; then
+            gh api -X PATCH "$refs/refs/tags/$major" -f sha="$GITHUB_SHA" -F force=true --silent
+          else
+            gh api -X POST "$refs/refs" -f ref="refs/tags/$major" -f sha="$GITHUB_SHA" --silent
+          fi
+          for tag in "$major" "v$VERSION"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          done

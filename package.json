@@ -1,6 +1,6 @@
 {
   "name": "mantra-actions",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Verified MANTRA setup, declared runs and reproducibility checks",
   "directories": {
     "doc": "docs",
