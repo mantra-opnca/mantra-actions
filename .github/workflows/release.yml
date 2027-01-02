@@ -35,6 +35,13 @@ jobs:
         run: |
           test "$GITHUB_REF" = refs/heads/main
           test "$VERSION" = "$(node -p 'require("./package.json").version')"
+          # `uses: ...@v1` would find a branch of that name instead of the tag.
+          for name in "v${VERSION%%.*}" "v$VERSION"; do
+            if [ -n "$(git ls-remote --heads origin "refs/heads/$name")" ]; then
+              echo "::error::the branch $name has the name of a release tag; delete or rename it"
+              exit 1
+            fi
+          done
           if [ "$DRAFT" != true ] && grep -q 'trustedKeys: string\[\] = \[\];' src/setup.ts; then
             echo "::error::setup has no trusted publisher key"
             exit 1
